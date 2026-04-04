@@ -1,0 +1,10 @@
+{
+  "name": "boxedout",
+  "private": true,
+  "scripts": {
+    "dev":     "npm run dev     --prefix boxedout-chat",
+    "build":   "npm run build   --prefix boxedout-chat",
+    "preview": "npm run preview --prefix boxedout-chat",
+    "install": "npm install     --prefix boxedout-chat"
+  }
+}

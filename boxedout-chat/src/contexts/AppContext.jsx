@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { PROVIDERS } from '../services/claudeApi';
 
 const AppContext = createContext(null);
 
@@ -38,7 +39,24 @@ const loadFromStorage = (key, fallback) => {
 };
 
 export const AppProvider = ({ children }) => {
-  const [apiKey, setApiKeyState] = useState(() => localStorage.getItem('boxedout_api_key') || '');
+  // Multi-provider API keys — migrate old single key if present
+  const [apiKeys, setApiKeysState] = useState(() => {
+    const stored = loadFromStorage('boxedout_api_keys', null);
+    if (stored) return stored;
+    // Migrate legacy single key
+    const legacy = localStorage.getItem('boxedout_api_key') || '';
+    return { anthropic: legacy, openai: '', gemini: '' };
+  });
+
+  const [provider, setProviderState] = useState(
+    () => localStorage.getItem('boxedout_provider') || 'anthropic'
+  );
+
+  const [model, setModelState] = useState(() => {
+    const saved = localStorage.getItem('boxedout_model');
+    return saved || PROVIDERS.anthropic.defaultModel;
+  });
+
   const [conversations, setConversations] = useState(() =>
     loadFromStorage('boxedout_conversations', [])
   );
@@ -46,6 +64,19 @@ export const AppProvider = ({ children }) => {
   const [systemPrompts, setSystemPrompts] = useState(() =>
     loadFromStorage('boxedout_prompts', DEFAULT_PROMPTS)
   );
+
+  // Persist to localStorage
+  useEffect(() => {
+    localStorage.setItem('boxedout_api_keys', JSON.stringify(apiKeys));
+  }, [apiKeys]);
+
+  useEffect(() => {
+    localStorage.setItem('boxedout_provider', provider);
+  }, [provider]);
+
+  useEffect(() => {
+    localStorage.setItem('boxedout_model', model);
+  }, [model]);
 
   useEffect(() => {
     localStorage.setItem('boxedout_conversations', JSON.stringify(conversations));
@@ -55,11 +86,18 @@ export const AppProvider = ({ children }) => {
     localStorage.setItem('boxedout_prompts', JSON.stringify(systemPrompts));
   }, [systemPrompts]);
 
-  const setApiKey = (key) => {
-    setApiKeyState(key);
-    localStorage.setItem('boxedout_api_key', key);
+  const setApiKeys = (keys) => setApiKeysState(keys);
+
+  const setProvider = (p) => {
+    setProviderState(p);
+    // Reset model to the new provider's default
+    setModelState(PROVIDERS[p]?.defaultModel || '');
   };
 
+  const setModel = (m) => setModelState(m);
+
+  // Derived values
+  const activeApiKey = apiKeys[provider] || '';
   const activeConversation = conversations.find((c) => c.id === activeConversationId) || null;
   const activePrompt = systemPrompts.find((p) => p.isDefault) || systemPrompts[0] || null;
 
@@ -154,8 +192,15 @@ export const AppProvider = ({ children }) => {
   return (
     <AppContext.Provider
       value={{
-        apiKey,
-        setApiKey,
+        // API keys / provider / model
+        apiKeys,
+        setApiKeys,
+        provider,
+        setProvider,
+        model,
+        setModel,
+        activeApiKey,
+        // Conversations
         conversations,
         activeConversationId,
         setActiveConversationId,
@@ -167,6 +212,7 @@ export const AppProvider = ({ children }) => {
         addMessage,
         updateLastMessage,
         removeLastMessage,
+        // System prompts
         systemPrompts,
         addSystemPrompt,
         updateSystemPrompt,

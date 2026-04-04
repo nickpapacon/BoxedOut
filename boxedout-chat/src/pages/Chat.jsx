@@ -155,64 +155,45 @@ const MessageBubble = ({ message, isStreaming, onCopy }) => {
   );
 };
 
-// ── Settings modal ──────────────────────────────────────────────────────────────
+// ── Settings modal (redirects to Admin) ────────────────────────────────────────
 const SettingsModal = ({ onClose }) => {
-  const { apiKey, setApiKey } = useApp();
-  const [key, setKey] = useState(apiKey);
-  const [saved, setSaved] = useState(false);
-
-  const handleSave = () => {
-    setApiKey(key.trim());
-    setSaved(true);
-    setTimeout(() => { setSaved(false); onClose(); }, 800);
-  };
-
+  const { provider, model, activeApiKey } = useApp();
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-semibold text-gray-900">Settings</h2>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-gray-900">Current Settings</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
-
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Anthropic API Key
-            </label>
-            <input
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder="sk-ant-..."
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <p className="mt-1 text-xs text-gray-500">
-              Stored locally in your browser. Never sent anywhere except Anthropic.
-            </p>
+        <div className="space-y-3 text-sm">
+          <div className="flex justify-between items-center py-2 border-b border-gray-100">
+            <span className="text-gray-500">Provider</span>
+            <span className="font-medium text-gray-900 capitalize">{provider}</span>
           </div>
-
-          <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-700">
-            <strong>Note:</strong> Your API key is used directly from your browser to call the Anthropic API.
-            Keep it confidential.
+          <div className="flex justify-between items-center py-2 border-b border-gray-100">
+            <span className="text-gray-500">Model</span>
+            <span className="font-medium text-gray-900">{model}</span>
+          </div>
+          <div className="flex justify-between items-center py-2">
+            <span className="text-gray-500">API Key</span>
+            <span className={`font-medium ${activeApiKey ? 'text-green-600' : 'text-red-500'}`}>
+              {activeApiKey ? 'Connected' : 'Not set'}
+            </span>
           </div>
         </div>
-
-        <div className="mt-6 flex gap-3 justify-end">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
-          >
-            {saved ? '✓ Saved' : 'Save'}
-          </button>
-        </div>
+        <p className="mt-4 text-xs text-gray-400">
+          To change keys or models, go to <strong>Admin → API & Models</strong>.
+        </p>
+        <button
+          onClick={onClose}
+          className="mt-4 w-full px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
+        >
+          Close
+        </button>
       </div>
     </div>
   );
@@ -221,7 +202,9 @@ const SettingsModal = ({ onClose }) => {
 // ── Main Chat component ─────────────────────────────────────────────────────────
 const Chat = () => {
   const {
-    apiKey,
+    activeApiKey,
+    provider,
+    model,
     activeConversation,
     activeConversationId,
     activePrompt,
@@ -302,7 +285,9 @@ const Chat = () => {
     let accumulated = '';
 
     await streamMessage({
-      apiKey,
+      provider,
+      apiKey: activeApiKey,
+      model,
       messages: apiMessages,
       systemPrompt: systemContent,
       onToken: (token) => {
@@ -352,7 +337,9 @@ const Chat = () => {
     let accumulated = '';
 
     await streamMessage({
-      apiKey,
+      provider,
+      apiKey: activeApiKey,
+      model,
       messages: priorMessages.map((m) => ({ role: m.role, content: m.content })),
       systemPrompt: systemContent,
       onToken: (token) => {
@@ -369,7 +356,7 @@ const Chat = () => {
     });
   };
 
-  const noApiKey = !apiKey;
+  const noApiKey = !activeApiKey;
 
   return (
     <div className="flex flex-col h-full bg-gray-50">
@@ -428,7 +415,7 @@ const Chat = () => {
             </h2>
             <p className="text-gray-500 max-w-sm text-sm leading-relaxed">
               {noApiKey
-                ? 'Add your Anthropic API key in Settings to get started.'
+                ? 'Add your API key in Admin → API & Models to get started.'
                 : 'Type a message below to begin. Your conversations are saved locally.'}
             </p>
             {noApiKey && (
@@ -436,7 +423,7 @@ const Chat = () => {
                 onClick={() => setShowSettings(true)}
                 className="mt-4 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors"
               >
-                Open Settings
+                View Settings
               </button>
             )}
 
@@ -521,7 +508,7 @@ const Chat = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={noApiKey ? 'Add your API key in Settings to chat…' : 'Message BoxedOut… (Shift+Enter for new line)'}
+              placeholder={noApiKey ? 'Add your API key in Admin → API & Models to chat…' : 'Message BoxedOut… (Shift+Enter for new line)'}
               disabled={noApiKey || isStreaming}
               rows={1}
               className="flex-1 resize-none bg-transparent text-sm text-gray-800 placeholder-gray-400 focus:outline-none disabled:opacity-50 leading-relaxed"
@@ -551,7 +538,7 @@ const Chat = () => {
             )}
           </div>
           <p className="text-center text-xs text-gray-400 mt-2">
-            Powered by Claude claude-opus-4-6 · Conversations saved in your browser
+            {model} · Conversations saved in your browser
           </p>
         </div>
       </div>
